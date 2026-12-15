@@ -57,14 +57,15 @@ flowchart LR
 ## 3. Endpoints
 
 Roles: `admin` and `teacher` write; `parent` only reads their own child. Errors always look like
-`{ statusCode, message, path, timestamp }`.
+`{ statusCode, error, message, details?, requestId, path, timestamp }`. Every route needs a login except the ones
+marked *open*.
 
 ### meals-service (`/meals`)
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | POST | `/meals` | admin, teacher | Log a meal `{ childId, mealType, food, amount, notes?, eatenAt? }` |
-| GET | `/meals?date=YYYY-MM-DD` | admin, teacher | All meals, or one day's |
+| GET | `/meals?date=` | admin, teacher | All meals, or one day's |
 | GET | `/meals/summary` | open | Today's counts per meal type (no names), used by the ISR page |
 | GET | `/meals/child/:childId?date=&since=` | admin, teacher, parent | One child's meals |
 | PATCH | `/meals/:id` | admin, teacher | Fix a meal |
@@ -78,7 +79,7 @@ Roles: `admin` and `teacher` write; `parent` only reads their own child. Errors 
 | --- | --- | --- | --- |
 | POST | `/naps` | admin, teacher | The child falls asleep `{ childId, startedAt?, notes? }` (400 if already asleep) |
 | PATCH | `/naps/:id/end` | admin, teacher | The child wakes up `{ endedAt?, quality?, notes? }` |
-| GET | `/naps?date=YYYY-MM-DD` | admin, teacher | All naps, or one day's |
+| GET | `/naps?date=` | admin, teacher | All naps, or one day's |
 | GET | `/naps/summary` | open | `{ sleepingNow, napsToday }` for today |
 | GET | `/naps/child/:childId?date=&since=` | admin, teacher, parent | One child's naps |
 | PATCH | `/naps/:id` | admin, teacher | Fix a nap |
@@ -103,7 +104,7 @@ new?" on a timer.
 2. In the browser, `usePolling` (`frontend/src/features/day/usePolling.js`) calls the services every **5 seconds**. It
    pauses while the tab is hidden.
 3. `useChildDay` sends `GET /meals/child/:id?date=today&since=<newest updatedAt I have>` and the same for naps. The
-   `since` query is read by `ParseSincePipe` and becomes `updatedAt > since`, so each answer holds only what is new
+   `since` query is read by `SincePipe` and becomes `updatedAt > since`, so each answer holds only what is new
    (usually an empty list). A nap that was just ended comes back because ending it changes `updatedAt`.
 4. New records are merged by `_id` and shown on one timeline: meals, "fell asleep" and "woke up".
 
@@ -242,10 +243,38 @@ with `npm start`, Chrome at 1280 px wide, and 390 px for the phone ones).
 ![9 parent/day on a phone](screenshots/09-parent-day-phone.png)
 ![10 api-gateway health](screenshots/10-gateway-health.png)
 
-**5. Automated tests** (no database or other service needed):
+**5. Automated tests** (no database and no other service needed):
 
 | Folder | Command | Tests |
 | --- | --- | --- |
 | `services/meals-service` | `npm test` | 80 unit |
+| `services/meals-service` | `npm run test:e2e` | 38 end to end |
 | `services/naps-service` | `npm test` | 80 unit |
+| `services/naps-service` | `npm run test:e2e` | 29 end to end |
 | `frontend` | `npm run build` | all pages build (`/daily-routine` static, `/parent/meals` ISR 1m, `/parent/day` dynamic) |
+
+`npm run build` and `npm run lint` also pass in both services (lint has no warnings or errors).
+
+### End-to-end tests
+
+`test/*.e2e-spec.ts` start the real Nest application (all modules, the global guards, pipes, filter, interceptor and
+middleware, the real `ChildrenDirectory` HTTP client) on a free port and call it with `supertest`. Only two things are
+replaced, both in `test/helpers`:
+
+- **MongoDB** by `MemoryModel`, a small in-memory model with the calls and filters the services use.
+- **children-service** by `fake-children-service.ts`, a real HTTP server that answers 401, 403 and 404 like the real one and
+  records what it received, so the tests can check that the caller's token is passed on.
+
+Nothing touches a real database, so the tests cannot read or change real data. They also pass when run twice in a row.
+
+| Area | meals-service (38) | naps-service (29) |
+| --- | --- | --- |
+| Login and roles | 401 without or with a forged token on every route; a parent gets 403 on write and list routes; health and summary are open | same |
+| Create | 201 with the teacher's name and default time; token forwarded to children-service; unknown fields ignored; unknown child 404; invalid body 400 with every message listed; bad JSON 400; children-service down 503 | start a nap 201 and open; a sleeping child cannot start a second nap (400); can start again after it ended; unknown child 404; invalid body 400; 503 |
+| Read | newest first; day filter with a date, `today`, an empty day and bad dates (400) | same, and the day filter on a child's naps |
+| A parent's child feed | only their child's records; another family's child 403; unknown child 404; a teacher needs no children-service check; `?since` returns only new or corrected records; a bad `since` 400 | same, and a nap that just ended comes back through `?since` |
+| Change | PATCH keeps the child and checks values; bad id 400 with the parameter named; unknown id 404; DELETE once, then 404 | end a nap with a quality (200); cannot end twice or before it started (400); bad quality 400; PATCH, DELETE |
+| Summary | counts per meal type, no names | sleeping now and naps today, no names |
+| Every response | `X-Request-Id`, `Server-Timing`, the same shape of 404, CORS for the website only | request id and `Server-Timing`, an error quotes the caller's request id |
+
+I also checked that the tests really catch bugs: removing the "already asleep" rule and the parent check each made tests fail.
