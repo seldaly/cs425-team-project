@@ -3,7 +3,8 @@
 CS425 Service-Oriented Computing, MSA University. Team project: the **WWS Nursery** website.
 
 My part is two NestJS microservices (`meals-service` and `naps-service`), the real-time feature **"my child's day"**
-(short polling) and four website pages: `teacher/meals`, `teacher/naps`, `parent/meals` and `parent/day`.
+(short polling) and five website pages that cover all four rendering types: `teacher/meals` and `teacher/naps` (CSR), `parent/meals` (ISR),
+`parent/day` (SSR) and `daily-routine` (SSG).
 
 | # | Point |
 | --- | --- |
@@ -117,9 +118,18 @@ A parent can only ask for their own child: the service forwards the parent's tok
 | `teacher/naps` | CSR | Start nap / Wake up buttons that update the list at once |
 | `parent/meals` | ISR (60 s) | The nursery-wide numbers from `/meals/summary` are the same for everybody, so they are cached and rebuilt every minute; the parent's own meals load in the browser |
 | `parent/day` | SSR + live | Needs the logged-in parent (cookie), so it is built per request; then it polls |
+| `daily-routine` | SSG | "Meals and naps: guidelines for parents". The text is the same for every visitor and loads nothing from a service, so Next.js builds it once when the site is built |
 
-Code: `frontend/src/features/{meals,naps,day}`. Every page has loading, empty and error states (`AsyncView`).
-The SSG requirement is covered by Shahd's and Hala's pages.
+Code: `frontend/src/features/{meals,naps,day}`. Every page that loads data has loading, empty and error states (`AsyncView`).
+
+**How the SSG page works.** `frontend/src/app/daily-routine/page.js` exports `dynamic = 'force-static'` and renders
+`features/day/GuidelinesPage.js`, which has no `fetch`, no `revalidate`, no cookies and no login check. `npm run build`
+prints it as `○ /daily-routine` (static) and writes `.next/server/app/daily-routine.html`; every visit is served that
+file. It is public and linked from the footer ("Daily routine"). The typical times and nap lengths on it are general
+guidance and should be confirmed with the nursery before the final demo.
+
+So each of the four rendering types is in my own pages: CSR (`teacher/meals`, `teacher/naps`), SSR (`parent/day`),
+ISR (`parent/meals`, 60 s) and SSG (`daily-routine`).
 
 ## 7. NestJS building blocks and where they are used
 
