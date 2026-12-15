@@ -170,14 +170,73 @@ Environment: `MONGO_URI`, `JWT_SECRET` (same as auth-service), `CHILDREN_SERVICE
 
 ## 10. How to run and test locally
 
-```bash
-cd services/meals-service   # or naps-service
-cp .env.example .env        # fill MONGO_URI and the same JWT_SECRET as auth-service
-npm install
-npm run start:dev           # 4005 (meals) / 4006 (naps)
-npm test                    # unit tests
-npm run build
+**Needs:** Node.js 22 or newer and a MongoDB (a local one on `mongodb://127.0.0.1:27017`, or an Atlas cluster).
+
+**1. Settings.** In every service folder: `copy .env.example .env`, then fill in `MONGO_URI` (one database per service, for
+example `meals-service` and `naps-service`) and the team's `JWT_SECRET`, the same value in every service. In `meals-service`
+and `naps-service` set `CHILDREN_SERVICE_URL=http://localhost:4003`. In `services/api-gateway/.env` set
+`MEALS_SERVICE_URL=http://localhost:4005` and `NAPS_SERVICE_URL=http://localhost:4006`. In `frontend/.env.local` set
+`NEXT_PUBLIC_API_URL=http://localhost:4000`.
+
+**2. Install and start** (one terminal each; `npm install` once per folder):
+
+```
+cd services/users-service && npm run seed:admin && npm run start:dev       (4002, once: creates the admin)
+cd services/auth-service && npm run start:dev                              (4001)
+cd services/registration-service && npm run start:dev                      (4011)
+cd services/children-service && npm run start:dev                          (4003)
+cd services/meals-service && npm run start:dev                             (4005)
+cd services/naps-service && npm run start:dev                              (4006)
+cd services/api-gateway && npm run start:dev                               (4000)
+cd frontend && npm run build && npm start                                  (3000)
 ```
 
-Run children-service (4003), the api-gateway (4000) and the frontend as well, log in as a teacher, log a meal on
-`/teacher/meals`, and watch it appear on `/parent/day` for the parent of that child.
+`http://localhost:4005/health` and `http://localhost:4006/health` show `{"status":"ok"}`, and `http://localhost:4000/health`
+shows `meals-service` and `naps-service` as `up` (screenshot 10; the other services marked `down` there belong to
+teammates who have not plugged them in yet).
+
+**3. Try it** (this is exactly what the screenshots below show). As the admin, create a teacher and a parent in **Users**
+and add two children for the parent in **Children**. Then:
+
+1. Log in as the parent in one browser window and open **Child's day**. It says "Nothing yet today" (screenshot 5).
+2. Log in as the teacher in another window, open **Meals**, choose the child, type what was served and press **Save meal**
+   (screenshot 1). Open **Naps** and press **Start nap** next to the child (screenshot 2).
+3. Look at the parent's window without touching it: within 5 seconds the lunch and "Fell asleep" appear (screenshot 6).
+4. As the teacher press **Wake up**. The parent's page adds "Woke up, slept 1 min, restful" (screenshot 7).
+5. As the parent open **Meals** (ISR): the nursery-wide counts and the child's meals (screenshot 3).
+6. Open `http://localhost:3000/daily-routine` without logging in (SSG): the guidelines (screenshots 4 and 8).
+
+**4. Screenshots** (taken on the running application: all services above, the website built with `npm run build` and started
+with `npm start`, Chrome at 1280 px wide, and 390 px for the phone ones).
+
+| # | Page | Rendering | What it shows |
+| --- | --- | --- | --- |
+| 1 | `teacher/meals` | CSR | The form after saving a lunch, the counters and today's table |
+| 2 | `teacher/naps` | CSR | One child asleep, with the Wake up button |
+| 3 | `parent/meals` | ISR (60 s) | Nursery-wide counts and the parent's own child's meals |
+| 4 | `daily-routine` | SSG | The meal and nap guidelines (public) |
+| 5 | `parent/day` | SSR | The parent's page before anything is logged |
+| 6 | `parent/day` | SSR + short polling | The same page, not reloaded, after the teacher saved a meal and a nap |
+| 7 | `parent/day` | SSR + short polling | After the teacher pressed Wake up |
+| 8 | `daily-routine` | SSG | On a phone (390 px) |
+| 9 | `parent/day` | SSR + short polling | On a phone (390 px) |
+| 10 | api-gateway `/health` | | The gateway reaching meals-service and naps-service |
+
+![1 teacher/meals (CSR)](screenshots/01-teacher-meals-csr.png)
+![2 teacher/naps (CSR)](screenshots/02-teacher-naps-csr.png)
+![3 parent/meals (ISR)](screenshots/03-parent-meals-isr.png)
+![4 daily-routine (SSG)](screenshots/04-daily-routine-ssg.png)
+![5 parent/day before (SSR)](screenshots/05-parent-day-ssr-before.png)
+![6 parent/day live, after a meal and a nap](screenshots/06-parent-day-live-after.png)
+![7 parent/day live, after Wake up](screenshots/07-parent-day-woke-up.png)
+![8 daily-routine on a phone](screenshots/08-daily-routine-phone.png)
+![9 parent/day on a phone](screenshots/09-parent-day-phone.png)
+![10 api-gateway health](screenshots/10-gateway-health.png)
+
+**5. Automated tests** (no database or other service needed):
+
+| Folder | Command | Tests |
+| --- | --- | --- |
+| `services/meals-service` | `npm test` | 30 unit |
+| `services/naps-service` | `npm test` | 30 unit |
+| `frontend` | `npm run build` | all pages build (`/daily-routine` static, `/parent/meals` ISR 1m, `/parent/day` dynamic) |
