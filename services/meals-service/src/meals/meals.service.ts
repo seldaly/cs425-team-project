@@ -39,7 +39,10 @@ export class MealsService {
   async create(dto: CreateMealDto, user: AuthUser, authorization?: string) {
     await this.children.requireChild(dto.childId, authorization);
     return this.mealModel.create({
-      ...dto,
+      childId: dto.childId,
+      mealType: dto.mealType,
+      food: dto.food,
+      amount: dto.amount,
       notes: dto.notes ?? '',
       eatenAt: dto.eatenAt ?? new Date(),
       recordedBy: user.name,
