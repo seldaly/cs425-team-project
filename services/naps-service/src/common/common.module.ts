@@ -1,21 +1,27 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
-import { HttpErrorFilter } from './filters/http-error.filter.js';
-import { TimingInterceptor } from './interceptors/timing.interceptor.js';
-import { RequestLoggerMiddleware } from './middleware/request-logger.middleware.js';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AppAuthGuard } from './auth/app-auth.guard.js';
+import { RolesGuard } from './auth/roles.guard.js';
+import { ApiExceptionFilter } from './filters/api-exception.filter.js';
+import { ServerTimingInterceptor } from './interceptors/server-timing.interceptor.js';
+import { RequestContextMiddleware } from './middleware/request-context.middleware.js';
 
-// The building blocks every request goes through, in NestJS's order:
-//   RequestLoggerMiddleware -> guards (@Role) -> TimingInterceptor
-//   -> pipes (ValidationPipe, ParseObjectIdPipe, ParseDayPipe) -> controller
-// Any error on the way -> HttpErrorFilter.
+// What every request goes through, in NestJS's order:
+//   RequestContextMiddleware (id + one log line)
+//   -> AppAuthGuard (token, unless @Public()) -> RolesGuard (@Roles(...))
+//   -> ServerTimingInterceptor -> pipes (ValidationPipe, ObjectIdPipe, DayQueryPipe, SincePipe) -> controller
+// Any error on the way ends in ApiExceptionFilter.
+// The guards are global (APP_GUARD): a route is protected unless it says @Public().
 @Module({
   providers: [
-    { provide: APP_FILTER, useClass: HttpErrorFilter },
-    { provide: APP_INTERCEPTOR, useClass: TimingInterceptor },
+    { provide: APP_GUARD, useClass: AppAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_FILTER, useClass: ApiExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: ServerTimingInterceptor },
   ],
 })
 export class CommonModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestLoggerMiddleware).forRoutes('{*splat}');
+    consumer.apply(RequestContextMiddleware).forRoutes('{*splat}');
   }
 }

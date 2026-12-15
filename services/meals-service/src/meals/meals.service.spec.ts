@@ -14,7 +14,7 @@ function setup() {
     findByIdAndUpdate: vi.fn(() => ({ exec: vi.fn().mockResolvedValue(null) })),
     findByIdAndDelete: vi.fn(() => ({ exec: vi.fn().mockResolvedValue(null) })),
   };
-  const children = { findById: vi.fn().mockResolvedValue({ _id: 'c1' }) };
+  const children = { requireChild: vi.fn().mockResolvedValue({ _id: 'c1' }) };
   const service = new MealsService(model as never, children as never);
   return { service, model, children, exec };
 }
@@ -27,7 +27,7 @@ describe('MealsService', () => {
       teacher,
       'Bearer x',
     );
-    expect(children.findById).toHaveBeenCalledWith('c1', 'Bearer x');
+    expect(children.requireChild).toHaveBeenCalledWith('c1', 'Bearer x');
     expect(model.create).toHaveBeenCalledWith(
       expect.objectContaining({ recordedBy: 'Miss Noor', notes: '', eatenAt: expect.any(Date) }),
     );
@@ -35,7 +35,7 @@ describe('MealsService', () => {
 
   it('does not save a meal when children-service refuses the child', async () => {
     const { service, children, model } = setup();
-    children.findById.mockRejectedValue(new NotFoundException('Child not found'));
+    children.requireChild.mockRejectedValue(new NotFoundException('Child not found'));
     await expect(
       service.create({ childId: 'zz', mealType: 'snack', food: 'Apple', amount: 'some' }, teacher),
     ).rejects.toThrow(NotFoundException);
@@ -44,7 +44,7 @@ describe('MealsService', () => {
 
   it('asks children-service for a parent, and passes its 403 on', async () => {
     const { service, children, model } = setup();
-    children.findById.mockRejectedValue(new ForbiddenException());
+    children.requireChild.mockRejectedValue(new ForbiddenException());
     await expect(service.findByChild('c1', parent, 'Bearer p')).rejects.toThrow(ForbiddenException);
     expect(model.find).not.toHaveBeenCalled();
   });
@@ -53,7 +53,7 @@ describe('MealsService', () => {
     const { service, children, model } = setup();
     const since = new Date('2026-12-14T08:00:00Z');
     await service.findByChild('c1', teacher, 'Bearer t', undefined, since);
-    expect(children.findById).not.toHaveBeenCalled();
+    expect(children.requireChild).not.toHaveBeenCalled();
     expect(model.find).toHaveBeenCalledWith({ childId: 'c1', updatedAt: { $gt: since } });
   });
 

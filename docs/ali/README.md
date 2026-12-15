@@ -133,25 +133,34 @@ ISR (`parent/meals`, 60 s) and SSG (`daily-routine`).
 
 ## 7. NestJS building blocks and where they are used
 
-Both services have the same blocks (`src/common`):
+Both services have the same blocks in `src/common`. Only three files come from the team's shared kit
+(`services/_shared-auth`); everything else is written for these services and is not a copy of anyone else's.
 
-| Block | File | Use |
+**From the shared kit** (the same three files for everyone, the only change is `.js` at the end of the imports because the
+services are ES modules): `auth/jwt-auth.guard.ts`, `auth/roles.guard.ts`, `auth/roles.decorator.ts`.
+
+**Written by me** (both services):
+
+| Block | File | What it does |
 | --- | --- | --- |
-| Module | `meals.module.ts`, `naps.module.ts`, `app.module.ts` | Wiring |
-| Controller / Service | `*.controller.ts`, `*.service.ts` | Routes and rules |
-| Provider (HTTP client) | `children-client/children.client.ts` | Calls children-service |
-| DTO + ValidationPipe | `dto/*.ts`, `configure-app.ts` | Rejects bad bodies with 400 |
-| Custom pipes | `ParseObjectIdPipe`, `ParseDayPipe`, `ParseSincePipe` | Check `:id`, `?date=`, `?since=` |
-| Guards | `JwtAuthGuard`, `RolesGuard` | 401 without a token, 403 for a wrong role |
-| Custom decorators | `@Role(...)`, `@CurrentUser()` | One-line access rule, the logged-in user |
-| Interceptor | `TimingInterceptor` | `X-Response-Time` header |
-| Exception filter | `HttpErrorFilter` | One error shape for every error |
-| Middleware | `RequestLoggerMiddleware` | One log line per request |
-| Config / Mongoose / JWT | `app.module.ts` | `.env`, own database, token check |
+| Global auth guard | `auth/app-auth.guard.ts` + `auth/public.decorator.ts` | Registers the kit's `JwtAuthGuard` once for the whole app (`APP_GUARD`), so every route needs a login unless it says `@Public()`. A new route cannot be left open by mistake. Only the health check and the summary are public. |
+| Custom param decorator | `auth/current-user.decorator.ts` | `@CurrentUser()` gives the token's user, `@CurrentUser('name')` gives one field. |
+| Exception filter | `filters/api-exception.filter.ts` + `filters/problem.ts` | One error shape: `{ statusCode, error, message, details?, requestId, path, timestamp }`. `details` lists every validation message, `requestId` matches the log line. Also turns Mongoose validation and cast errors into 400 and a duplicate key into 409. Unexpected errors are logged with the stack and shown as a plain 500. |
+| Middleware | `middleware/request-context.middleware.ts` | Gives every request an id (keeps the gateway's `X-Request-Id` if it looks safe), sends it back as a header, and writes one log line when the answer is sent: id, route, status, time and **who asked** (role and id). The log level follows the status (4xx warn, 5xx error). |
+| Interceptor | `interceptors/server-timing.interceptor.ts` | Sends the standard `Server-Timing` header and logs a warning for a handler slower than `SLOW_REQUEST_MS` (default 500 ms). |
+| Pipes | `pipes/object-id.pipe.ts`, `pipes/day-query.pipe.ts`, `pipes/since.pipe.ts` | `ObjectIdPipe` names the bad parameter in its error. `DayQueryPipe` reads `?date=` as `YYYY-MM-DD`, `today` or `yesterday`. `SincePipe` reads `?since=` for the polling. |
+| CORS | `cors.ts` | Allows the websites in `FRONTEND_ORIGIN` and calls without an Origin (other services), exposes `Server-Timing` and `X-Request-Id`. |
+| Provider (HTTP client) | `children-directory/children-directory.service.ts` | `requireChild(id, token)` asks children-service and translates its refusals with a lookup table (404, 403, 401, 400, 502, 503). |
+| Health | `health/health.service.ts` | Pings MongoDB with MongoDB's own `timeoutMS` and reports uptime. |
+
+**Standard NestJS parts:** modules (`*.module.ts`), controllers and services (`*.controller.ts`, `*.service.ts`), DTOs with the
+`ValidationPipe` (`dto/*.ts`, `configure-app.ts`), and `ConfigModule`, `MongooseModule` and `JwtModule` in `app.module.ts`.
+
+Order for one request: middleware, `AppAuthGuard`, `RolesGuard`, interceptor, pipes, controller. Any error ends in the filter.
 
 ## 8. Integration with a teammate's service
 
-Both services call **children-service (Hala)**: `GET /children/:id` with the caller's token. A teacher's meal or nap is
+Both services call **children-service (Hala)** through `ChildrenDirectory.requireChild`: `GET /children/:id` with the caller's token. A teacher's meal or nap is
 only saved if the child exists (404 otherwise). A parent's read is allowed only if children-service allows that child
 (403 otherwise). If children-service is down the answer is 503. The frontend also uses children-service
 (`/children`, `/children/parent/:id`) for the child lists, and the login from auth-service (Shahd).
@@ -237,6 +246,6 @@ with `npm start`, Chrome at 1280 px wide, and 390 px for the phone ones).
 
 | Folder | Command | Tests |
 | --- | --- | --- |
-| `services/meals-service` | `npm test` | 30 unit |
-| `services/naps-service` | `npm test` | 30 unit |
+| `services/meals-service` | `npm test` | 80 unit |
+| `services/naps-service` | `npm test` | 80 unit |
 | `frontend` | `npm run build` | all pages build (`/daily-routine` static, `/parent/meals` ISR 1m, `/parent/day` dynamic) |

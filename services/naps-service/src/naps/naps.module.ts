@@ -2,8 +2,7 @@ import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { childrenTimeoutMs } from '../children-client/children-timeout.js';
-import { ChildrenClient } from '../children-client/children.client.js';
+import { ChildrenDirectory, timeoutFrom } from '../children-directory/children-directory.service.js';
 import { NapsController } from './naps.controller.js';
 import { NapsService } from './naps.service.js';
 import { Nap, NapSchema } from './schemas/nap.schema.js';
@@ -16,11 +15,11 @@ import { Nap, NapSchema } from './schemas/nap.schema.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         baseURL: config.getOrThrow<string>('CHILDREN_SERVICE_URL'),
-        timeout: childrenTimeoutMs(config.get<string>('CHILDREN_SERVICE_TIMEOUT_MS')),
+        timeout: timeoutFrom(config.get<string>('CHILDREN_SERVICE_TIMEOUT_MS')),
       }),
     }),
   ],
   controllers: [NapsController],
-  providers: [NapsService, ChildrenClient],
+  providers: [NapsService, ChildrenDirectory],
 })
 export class NapsModule {}

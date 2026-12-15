@@ -18,7 +18,7 @@ function setup() {
     findByIdAndUpdate: vi.fn(() => ({ exec: vi.fn().mockResolvedValue(null) })),
     findByIdAndDelete: vi.fn(() => ({ exec: vi.fn().mockResolvedValue(null) })),
   };
-  const children = { findById: vi.fn().mockResolvedValue({ _id: 'c1' }) };
+  const children = { requireChild: vi.fn().mockResolvedValue({ _id: 'c1' }) };
   return { service: new NapsService(model as never, children as never), model, children, exec, findOneExec, findByIdExec };
 }
 
@@ -26,7 +26,7 @@ describe('NapsService', () => {
   it('starts a nap after children-service knows the child', async () => {
     const { service, children, model } = setup();
     await service.start({ childId: 'c1' }, teacher, 'Bearer x');
-    expect(children.findById).toHaveBeenCalledWith('c1', 'Bearer x');
+    expect(children.requireChild).toHaveBeenCalledWith('c1', 'Bearer x');
     expect(model.create).toHaveBeenCalledWith(
       expect.objectContaining({ endedAt: null, recordedBy: 'Miss Noor', startedAt: expect.any(Date) }),
     );
@@ -59,7 +59,7 @@ describe('NapsService', () => {
 
   it('asks children-service for a parent, and passes its 403 on', async () => {
     const { service, children, model } = setup();
-    children.findById.mockRejectedValue(new ForbiddenException());
+    children.requireChild.mockRejectedValue(new ForbiddenException());
     await expect(service.findByChild('c1', parent, 'Bearer p')).rejects.toThrow(ForbiddenException);
     expect(model.find).not.toHaveBeenCalled();
   });

@@ -1,18 +1,23 @@
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface.js';
 
-export const DEFAULT_FRONTEND_ORIGIN = 'http://localhost:3000';
+const LOCAL_SITE = 'http://localhost:3000';
 
-// FRONTEND_ORIGIN="https://a.example.com, https://b.example.com/" -> two clean origins.
-// Missing or empty -> the local Next.js app only.
-export function parseOrigins(value: string | undefined): string[] {
-  const origins = (value ?? '')
+// "https://a.example, https://b.example/" -> a Set of origins without trailing slashes.
+// Nothing configured means only the local website.
+export function allowedOrigins(setting: string | undefined): Set<string> {
+  const origins = (setting ?? '')
     .split(',')
-    .map((o) => o.trim().replace(/\/+$/, ''))
-    .filter((o) => o.length > 0);
-  return origins.length > 0 ? origins : [DEFAULT_FRONTEND_ORIGIN];
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return new Set(origins.length ? origins : [LOCAL_SITE]);
 }
 
-// Only these websites may call the service from a browser (HTTP and the live feed).
-export function buildCorsOptions(value: string | undefined): CorsOptions {
-  return { origin: parseOrigins(value), exposedHeaders: ['X-Response-Time'] };
+// A browser from any other website is refused. A call with no Origin header at all (another service,
+// curl, a test) is not a browser, so CORS does not apply and it is let through.
+export function corsOptions(setting: string | undefined): CorsOptions {
+  const allowed = allowedOrigins(setting);
+  return {
+    origin: (origin, done) => done(null, !origin || allowed.has(origin)),
+    exposedHeaders: ['Server-Timing', 'X-Request-Id'],
+  };
 }

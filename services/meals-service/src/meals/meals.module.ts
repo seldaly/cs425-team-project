@@ -2,8 +2,7 @@ import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { childrenTimeoutMs } from '../children-client/children-timeout.js';
-import { ChildrenClient } from '../children-client/children.client.js';
+import { ChildrenDirectory, timeoutFrom } from '../children-directory/children-directory.service.js';
 import { MealsController } from './meals.controller.js';
 import { MealsService } from './meals.service.js';
 import { Meal, MealSchema } from './schemas/meal.schema.js';
@@ -16,11 +15,11 @@ import { Meal, MealSchema } from './schemas/meal.schema.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         baseURL: config.getOrThrow<string>('CHILDREN_SERVICE_URL'),
-        timeout: childrenTimeoutMs(config.get<string>('CHILDREN_SERVICE_TIMEOUT_MS')),
+        timeout: timeoutFrom(config.get<string>('CHILDREN_SERVICE_TIMEOUT_MS')),
       }),
     }),
   ],
   controllers: [MealsController],
-  providers: [MealsService, ChildrenClient],
+  providers: [MealsService, ChildrenDirectory],
 })
 export class MealsModule {}

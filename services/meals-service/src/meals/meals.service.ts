@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { ChildrenClient } from '../children-client/children.client.js';
+import { ChildrenDirectory } from '../children-directory/children-directory.service.js';
 import type { AuthUser } from '../common/auth/jwt-auth.guard.js';
 import { CreateMealDto } from './dto/create-meal.dto.js';
 import { UpdateMealDto } from './dto/update-meal.dto.js';
@@ -32,12 +32,12 @@ export function dayRange(day: Date): { start: Date; end: Date } {
 export class MealsService {
   constructor(
     @InjectModel(Meal.name) private readonly mealModel: Model<Meal>,
-    private readonly children: ChildrenClient,
+    private readonly children: ChildrenDirectory,
   ) {}
 
   // A teacher logs a meal. children-service must know the child (404 if not).
   async create(dto: CreateMealDto, user: AuthUser, authorization?: string) {
-    await this.children.findById(dto.childId, authorization);
+    await this.children.requireChild(dto.childId, authorization);
     return this.mealModel.create({
       ...dto,
       notes: dto.notes ?? '',
@@ -59,7 +59,7 @@ export class MealsService {
   // token and answers 403 for someone else's child, 404 for an unknown one.
   async findByChild(childId: string, user: AuthUser, authorization?: string, day?: Date, since?: Date) {
     if (user.role === 'parent') {
-      await this.children.findById(childId, authorization);
+      await this.children.requireChild(childId, authorization);
     }
     const filter: Record<string, unknown> = { childId };
     if (day) filter.eatenAt = { $gte: dayRange(day).start, $lte: dayRange(day).end };

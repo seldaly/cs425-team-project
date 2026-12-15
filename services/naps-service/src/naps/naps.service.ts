@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { ChildrenClient } from '../children-client/children.client.js';
+import { ChildrenDirectory } from '../children-directory/children-directory.service.js';
 import type { AuthUser } from '../common/auth/jwt-auth.guard.js';
 import { CreateNapDto } from './dto/create-nap.dto.js';
 import { EndNapDto } from './dto/end-nap.dto.js';
@@ -31,13 +31,13 @@ export function dayRange(day: Date): { start: Date; end: Date } {
 export class NapsService {
   constructor(
     @InjectModel(Nap.name) private readonly napModel: Model<Nap>,
-    private readonly children: ChildrenClient,
+    private readonly children: ChildrenDirectory,
   ) {}
 
   // A teacher puts a child to sleep. children-service must know the child (404 if not),
   // and a child that is already asleep cannot start a second nap (409-like 400).
   async start(dto: CreateNapDto, user: AuthUser, authorization?: string) {
-    await this.children.findById(dto.childId, authorization);
+    await this.children.requireChild(dto.childId, authorization);
     const open = await this.napModel.findOne({ childId: dto.childId, endedAt: null }).exec();
     if (open) throw new BadRequestException('This child is already asleep. End that nap first.');
     return this.napModel.create({
@@ -78,7 +78,7 @@ export class NapsService {
   // token and answers 403 for someone else's child, 404 for an unknown one.
   async findByChild(childId: string, user: AuthUser, authorization?: string, day?: Date, since?: Date) {
     if (user.role === 'parent') {
-      await this.children.findById(childId, authorization);
+      await this.children.requireChild(childId, authorization);
     }
     const filter: Record<string, unknown> = { childId };
     if (day) filter.startedAt = { $gte: dayRange(day).start, $lte: dayRange(day).end };
