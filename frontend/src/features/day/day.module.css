@@ -1,0 +1,43 @@
+/* The timeline on parent/day (Ali). A list instead of a table so it never overflows on a phone.
+   Only the shared variables from globals.css. */
+
+.feed {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--page);
+}
+.item:first-child {
+  border-top: 0;
+}
+
+.time {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.what {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.what strong {
+  font-weight: 700;
+}
+.what span {
+  color: var(--text);
+}
+
+@media (max-width: 480px) {
+  .item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
