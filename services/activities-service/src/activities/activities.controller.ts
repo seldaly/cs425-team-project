@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CurrentUser } from '../common/auth/current-user.decorator.js';
@@ -43,6 +43,14 @@ export class ActivitiesController {
     const left = new AbortController();
     res.on('close', () => left.abort()); // answered, or the browser went away
     return this.activities.nextBoard(classroom, after, left.signal);
+  }
+
+  // Parents too: what the class of their own child is doing now and did in the last 24 hours.
+  // children-service decides whether this child belongs to the parent who asks.
+  @Get('child/:childId')
+  @Roles('admin', 'teacher', 'parent')
+  forChild(@Param('childId', ParseObjectIdPipe) childId: string, @Headers('authorization') authorization: string) {
+    return this.activities.forChild(childId, authorization);
   }
 
   @Patch(':id/end')

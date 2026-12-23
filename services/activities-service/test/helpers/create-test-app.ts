@@ -21,12 +21,17 @@ export const bearer = (role: Role, sub = `${role}-1`) =>
   `Bearer ${signer.sign({ sub, role, name: `Test ${role}` })}`;
 
 // The same modules as the running app, with the database replaced by an in-memory model.
-export async function createTestApp() {
+// By default nothing listens at the children-service address.
+export async function createTestApp(childrenServiceUrl = 'http://127.0.0.1:1') {
   const model = createFakeModel({ description: '' });
   const connection = { readyState: 1, db: { admin: () => ({ ping: async () => ({ ok: 1 }) }) } };
   const moduleRef = await Test.createTestingModule({
     imports: [
-      ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+      ConfigModule.forRoot({
+        isGlobal: true,
+        ignoreEnvFile: true,
+        load: [() => ({ CHILDREN_SERVICE_URL: childrenServiceUrl, CHILDREN_SERVICE_TIMEOUT_MS: 300 })],
+      }),
       JwtModule.register({ global: true, secret: TEST_JWT_SECRET }),
       CommonModule,
       ActivitiesModule,
