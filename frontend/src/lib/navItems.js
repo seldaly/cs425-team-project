@@ -27,6 +27,7 @@ export const ROLE_LINKS = {
     { href: '/parent/day', label: "Child's day", icon: 'day', hint: 'Meals, naps and activities.' },
     { href: '/parent/meals', label: 'Meals', icon: 'meals', hint: 'What your child ate.' },
     { href: '/meal-nap-guidelines', label: 'Meal & nap guide', icon: 'naps', hint: 'Food and sleep guidelines.' },
+    { href: '/parent/activities', label: 'Activities', icon: 'activities', hint: 'What the class is doing.' },
     { href: '/parent/lessons', label: 'Lesson plan', icon: 'lessons', hint: 'What they are learning.' },
     { href: '/parent/grades', label: 'Grades', icon: 'grades', hint: 'Progress and results.' },
     { href: '/parent/reports', label: 'Daily reports', icon: 'reports', hint: "The teacher's daily report." },

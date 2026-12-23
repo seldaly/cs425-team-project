@@ -16,6 +16,9 @@ export default function HowWeLearnPage() {
             <ul className={styles.list}>
               <li>The day is made of short activities such as painting, story time and music.</li>
               <li>A board in the classroom shows what is on now and counts down, so children know when the next thing starts.</li>
+              <li>
+                Parents can follow what their child's class is doing on the <Link href="/parent/activities">Activities</Link> page.
+              </li>
             </ul>
           </Panel>
 

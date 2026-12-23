@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { ChildrenClient } from '../children-client/children.client.js';
 import type { AuthUser } from '../common/auth/jwt-auth.guard.js';
 import { StartActivityDto } from './dto/start-activity.dto.js';
 import { Activity, ActivityDocument } from './schemas/activity.schema.js';
@@ -27,7 +28,10 @@ export class ActivitiesService {
   // shortcut: works inside one running copy of the service, use Redis pub/sub when there are several.
   private readonly changes = new EventEmitter().setMaxListeners(0);
 
-  constructor(@InjectModel(Activity.name) private readonly activities: Model<Activity>) {}
+  constructor(
+    @InjectModel(Activity.name) private readonly activities: Model<Activity>,
+    private readonly children: ChildrenClient,
+  ) {}
 
   // A class does one thing at a time: starting an activity ends the one that is live.
   async start(dto: StartActivityDto, teacher: AuthUser): Promise<ActivityDocument> {
@@ -52,6 +56,21 @@ export class ActivitiesService {
       .sort({ startedAt: -1 })
       .limit(LIST_LIMIT)
       .exec();
+  }
+
+  // What a parent sees for one child: the class's live activity and today's earlier ones.
+  // children-service decides whether this child belongs to the person who asks.
+  async forChild(childId: string, authorization: string) {
+    const child = await this.children.getChild(childId, authorization);
+    const board = await this.board(child.classroom);
+    const dayStart = new Date();
+    dayStart.setHours(dayStart.getHours() - 24);
+    const recent = await this.activities
+      .find({ classroom: child.classroom, startedAt: { $gte: dayStart } })
+      .sort({ startedAt: -1 })
+      .limit(20)
+      .exec();
+    return { child, board, recent };
   }
 
   async board(classroom: string): Promise<Board> {
