@@ -103,6 +103,7 @@ Common answers: `400` invalid input or bad id, `401` no or expired token, `403` 
 | `GET /activities` and `GET /activities?classroom=Bees` | admin, teacher | the 50 newest, for all classes or one |
 | `GET /activities/board/:classroom` | admin, teacher | what is live in this class, at once |
 | `GET /activities/board/:classroom?after=<version>` | admin, teacher | the same, but the answer waits until the board is no longer that version, at most 25 seconds (section 5) |
+| `GET /activities/child/:childId` | admin, teacher, parent (own child) | what a child's class is doing now, and what it did in the last 24 hours. children-service decides whose child it is (section 8) |
 | `PATCH /activities/:id/end` | admin, teacher | end it now. Ending a finished one changes nothing |
 | `DELETE /activities/:id` | admin, teacher | delete, answers with the deleted activity |
 | `GET /health` | nobody (public) | `{ "status": "ok" }`, or `503` when MongoDB does not answer |
@@ -135,6 +136,25 @@ GET /activities/board/Butterflies
 ```
 
 When nothing is on, `current` is `null` and `version` is `none`.
+
+**Example: a parent looks at their child's class** (added 23 December 2026)
+
+```http
+GET /activities/child/665f1c2e9b1e8a0012345678
+Authorization: Bearer <parent token>
+```
+
+```json
+200
+{ "child": { "name": "Mo", "classroom": "Butterflies" },
+  "board": { "classroom": "Butterflies", "version": "6941b0…:1797323400000", "serverTime": "2026-12-15T08:17:13.000Z",
+             "current": { "_id": "6941b0…", "title": "Finger painting", "endsAt": "2026-12-15T08:30:00.000Z", "…": "…" } },
+  "recent": [ { "_id": "6941b0…", "title": "Finger painting", "startedAt": "2026-12-15T08:10:00.000Z", "…": "…" } ] }
+```
+
+`recent` holds the class's activities of the last 24 hours, newest first (at most 20). Errors: `403` "You can only see your own
+children" for another family's child, `404` "Child not found", `401` no token, `503` children-service did not answer, `502` it
+answered with an error. A parent still gets `403` on every other activities route.
 
 ### 3.2 learning-service (port 4010)
 
@@ -324,14 +344,15 @@ Automated: the group "long polling" in `services/activities-service/test/activit
 | `/teacher/activities` | **CSR** | a tool behind a login: a form and a table that change with every click |
 | `/teacher/board` | **CSR** | long polling and the countdown only exist in the browser |
 | `/teacher/lessons` | **CSR** | add, edit and delete lessons and grades, with instant feedback |
+| `/parent/activities` | **SSR** (`dynamic = 'force-dynamic'`) + refresh every 10 s | what a parent's children's classes are doing now. Private per parent, so it is built on the server with the parent's own token (like grades). A small client part asks Next.js to build it again every 10 seconds while the tab is visible, so a new activity shows up without a reload. Not logged in: `/login` |
 | `/parent/grades` | **SSR** (`dynamic = 'force-dynamic'`) | private and different for every parent. The server reads the HTTP-only login cookie and sends the page already filled in. Not logged in: `/login` |
-| `/parent/lessons` | **ISR** (`revalidate = 60`) | the same plan for every family, and it changes a few times a day. It is built once and rebuilt in the background at most every 60 seconds |
+| `/parent/lessons` | **ISR** (`revalidate = 10`) | the same plan for every family, and it changes a few times a day. It is built once and rebuilt in the background at most every 10 seconds (it was 60 until 23 December, when a new lesson took over a minute to appear) |
 | `/learning` | **SSG** (`dynamic = 'force-static'`) | plain text, built once. **The text is a placeholder** written for this project, until the nursery gives the real one |
 
 **Why the plan is public.** A page that is rebuilt in the background has no visitor and so no login. `GET /lessons/plan` therefore
 needs no token and holds nothing private: no ids and no children.
 
-`next build` confirms it: `/parent/lessons` 1m (ISR), `/parent/grades` ƒ (dynamic), the others ○ (static).
+`next build` confirms it: `/parent/lessons` 10s (ISR), `/parent/grades` and `/parent/activities` ƒ (dynamic), the others ○ (static).
 
 ### Screenshots
 
@@ -435,6 +456,15 @@ The caller's own token is passed on, so children-service applies its own rules. 
 waiting is better than showing them to the wrong parent.
 Code: `services/learning-service/src/children-client/children.client.ts`, used in `grades/grades.service.ts`.
 
+**activities-service asks children-service too** (added 23 December 2026), for the parent's view of activities. A parent opens
+**Activities**; the page reads the parent's children from children-service, then calls `GET /activities/child/:childId` on
+activities-service with the parent's own token. activities-service passes that token on to `GET /children/:childId`: children-service
+answers `403` for another family's child, and otherwise returns the child's name and class, which is how activities-service knows
+which class to show. The answers match the table above (`404`, `403`, `401`, `502`, `503`), and nothing is shown when
+children-service does not answer. Code: `services/activities-service/src/children-client/children.client.ts`, used by
+`ActivitiesService.forChild`. Automated: `services/activities-service/test/parent-activities.e2e-spec.ts`, with a small fake
+children-service on a real port.
+
 **Other connections.** The teacher pages read the classes from children-service, and the teacher's own class from Shahd's
 users-service (`frontend/src/features/activities/useClassrooms.js`).
 
@@ -453,37 +483,47 @@ A parent asks for another family's child in Swagger. (The `curl` line is left ou
 
 ## 9. Deployment
 
-Status: **to be filled after the services go online.**
+Status: **deployed on Vercel** (23 December 2026). Every part is a separate Vercel project that builds from the `main` branch of
+`seldaly/cs425-team-project`, so a change that reaches `main` goes live by itself.
 
 | Part | Platform | Address |
 | --- | --- | --- |
-| Website (Next.js, shared) | Vercel | `https://<to be filled>` |
-| activities-service | Render (web service, free plan) | `https://<to be filled>` |
-| learning-service | Render (web service, free plan) | `https://<to be filled>` |
+| Website (Next.js, shared) | Vercel | `https://wws-nursery.vercel.app` |
+| api-gateway (Shahd) | Vercel | `https://wws-api-gateway.vercel.app` |
+| activities-service | Vercel | `https://wws-activities-service.vercel.app` |
+| learning-service | Vercel | `https://wws-learning-service.vercel.app` |
 | Databases | MongoDB Atlas, one database per service | not public |
 
-**Steps on Render.** New, Web Service, connect the repository, then for each service:
+Checks: `https://wws-activities-service.vercel.app/health` and `https://wws-learning-service.vercel.app/health` answer
+`{"status":"ok"}`, and `https://wws-api-gateway.vercel.app/health` lists both as `up`.
+
+**Steps on Vercel** (for each service). Add New, Project, import the repository, then:
 
 | Setting | Value |
 | --- | --- |
-| Name | `wws-activities-service` / `wws-learning-service` |
-| Region, branch | Frankfurt, `main` |
-| Root directory | `services/activities-service` / `services/learning-service` |
-| Build command | `npm ci --include=dev && npm run build` |
-| Start command | `npm run start:prod` |
-| Health check path | `/health` |
+| Project name | `wws-activities-service` / `wws-learning-service` |
+| Root Directory | `services/activities-service` / `services/learning-service` |
+| Application Preset | **NestJS** (Vercel suggests Vite first, so change it) |
+| Environment Variables | the table below |
+
+Vercel may ask for an email code when the first project is created. After that every push to `main` builds the project again.
 
 **Environment variables (names only; the values are kept out of the repository)**
 
 | Service | Variables |
 | --- | --- |
-| activities-service | `NODE_VERSION` (`22`), `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN` |
-| learning-service | the same, plus `CHILDREN_SERVICE_URL` and `CHILDREN_SERVICE_TIMEOUT_MS` (`60000` on Render) |
-| api-gateway (Shahd) | `ACTIVITIES_SERVICE_URL`, `LEARNING_SERVICE_URL` |
+| activities-service | `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN` (`https://wws-nursery.vercel.app`), `CHILDREN_SERVICE_URL` (`https://wws-children-service.vercel.app`), `CHILDREN_SERVICE_TIMEOUT_MS` (`60000`). The last two are for the parent view (section 8) |
+| learning-service | `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN`, `CHILDREN_SERVICE_URL`, `CHILDREN_SERVICE_TIMEOUT_MS` (`60000`) |
+| api-gateway (Shahd) | `ACTIVITIES_SERVICE_URL`, `LEARNING_SERVICE_URL` (and one address for every other service) |
 
-Render sets `PORT` by itself. `JWT_SECRET` must be the same value in every service. On the free plan the first request after a quiet
-period takes up to a minute while a service wakes, so open the pages once before the discussion. An open board keeps
-activities-service awake.
+`PORT` is not set: Vercel decides it. `JWT_SECRET` must be the same value in every service. Do not put `PORT` from the local `.env`
+into Vercel.
+
+**The gateway reads the service addresses only when it is built.** After a `*_SERVICE_URL` changes, the gateway has to be built
+again; the Redeploy button is not enough to be sure, so push a commit to `main` (an empty one works: `git commit --allow-empty`).
+
+**A quiet service wakes slowly.** The first request after a quiet period can take several seconds while a service starts, which is
+why `CHILDREN_SERVICE_TIMEOUT_MS` is `60000`. Open the pages once before a demonstration.
 
 ---
 
@@ -506,7 +546,7 @@ cd frontend && npm install && npm run dev                             (port 3000
 ```
 
 `http://localhost:4009/health` and `http://localhost:4010/health` should show `{"status":"ok"}`, and
-`http://localhost:4000/health` should show both as `up`. (Here messaging and reports are `down`: they were not built yet.)
+`http://localhost:4000/health` should show both as `up`. (When this was written messaging and reports were `down`: they were not built yet. On the deployed gateway all of them are `up`.)
 
 ![The gateway's health page](screenshots/12-gateway-health.png)
 
@@ -515,15 +555,15 @@ cd frontend && npm install && npm run dev                             (port 3000
 1. As the admin, add a parent, a teacher with a class, and a child of that parent.
 2. As the teacher, do the board test in section 5.
 3. As the teacher, open **Lessons**, plan a lesson for today, then switch to **Grades** and grade the child.
-4. As the parent, open **Grades** (SSR) and **Lesson plan** (ISR: with `npm run build` and `npm run start` a new lesson can take a
-   minute and one more refresh).
+4. As the parent, open **Grades** (SSR) and **Lesson plan** (ISR: with `npm run build` and `npm run start` a new lesson can take
+   10 seconds and one more refresh).
 5. Open `http://localhost:3000/learning` (SSG), no login needed.
 
 **4. Automated tests** (no database or other services needed):
 
 | Folder | Command | Tests |
 | --- | --- | --- |
-| `services/activities-service` | `npm test` | 26 |
+| `services/activities-service` | `npm test` | 33 (26 before the parent view was added) |
 | `services/learning-service` | `npm test` | 23 |
 | `services/api-gateway` | `npm run test:e2e` | 20, one of them for `/lessons` and `/grades` |
 | `frontend` | `npm run build` | all pages build |
@@ -619,10 +659,7 @@ RUN  v4.1.12 services/learning-service
 - On purpose: a grade cannot be edited. A wrong one is deleted and added again, so the date and teacher always belong to the
   grade that is shown.
 - On purpose: any teacher can start or end an activity in any class, so a substitute teacher can help.
-- The service wakes waiting boards from its own memory. That is right for one running copy (as on Render's free plan); several
-  copies would need a shared channel such as Redis. Even then a board is at most 25 seconds late.
+- The service wakes waiting boards from its own memory. That is right for one running copy; several
+  copies would need a shared channel such as Redis. Even then a board is at most 25 seconds late. On Vercel the copies are not
+  guaranteed to be one (see the measurement in section 5).
 - The text on `/learning` is a placeholder until the nursery gives the real one.
-
-### Still to add after deployment
-
-- The addresses in section 9.
