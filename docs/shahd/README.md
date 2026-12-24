@@ -509,19 +509,19 @@ Other connections between services, for context: auth-service ↔ users-service 
 
 ## 9. Deployment
 
-Status: **to be filled after the services go online** (the project must run online; nothing here is a secret).
+Status: **deployed on Vercel** (checked on 24 December 2026). Every part is a separate Vercel project that builds from the `main` branch of `seldaly/cs425-team-project`; nothing here is a secret.
 
 | Part | Platform | Address |
 | --- | --- | --- |
-| Website (Next.js) | Vercel | `https://<to be filled>` |
-| api-gateway | Render (web service) | `https://<to be filled>` |
-| users-service | Render | `https://<to be filled>` |
-| registration-service | Render | `https://<to be filled>` |
-| notifications-service | Render | `https://<to be filled>` |
-| auth-service | Render | `https://<to be filled>` |
+| Website (Next.js) | Vercel | `https://wws-nursery.vercel.app` |
+| api-gateway | Vercel | `https://wws-api-gateway.vercel.app` |
+| users-service | Vercel (project named `z`) | `https://z-teal-one.vercel.app` |
+| registration-service | Vercel | `https://wws-registration-service.vercel.app` |
+| notifications-service | Vercel | `https://wws-notifications-service.vercel.app` |
+| auth-service | Vercel | `https://wws-auth-service.vercel.app` |
 | Databases | MongoDB Atlas, cluster `wws-nursery`, one database per service | not public |
 
-The Render services are described in `render.yaml` (a Blueprint), so they are created from the repository. Each uses `npm ci --include=dev && npm run build` and `npm run start:prod`, and `GET /health` as its health check.
+Each Vercel project has the root directory `services/<name>` (for example `services/users-service`), and `GET /health` is its health check. `https://wws-api-gateway.vercel.app/health` lists every service as `up` or `down`. The repository also keeps `render.yaml`, a Render Blueprint written earlier for the same services; the team deployed on Vercel instead.
 
 **Environment variables (names only; the values are kept out of the repository)**
 
