@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { ROLE_LINKS } from '@/lib/navItems';
 import Icon from './Icon';
+import UnreadBadge from './UnreadBadge';
 
 // Wraps every page of /admin, /teacher and /parent:
 // - sends visitors who are not logged in to /login
@@ -60,6 +61,7 @@ export default function DashboardShell({ role, children }) {
             <Link key={l.href} href={l.href} className={`dash-link ${active ? 'active' : ''}`}>
               <Icon name={l.icon} />
               {l.label}
+              {l.href === '/admin/notifications' ? <UnreadBadge /> : null}
             </Link>
           );
         })}
