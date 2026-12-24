@@ -4,7 +4,7 @@ import { createFakeAttendanceModel } from '../../test/helpers/fake-attendance-mo
 import type { ChildrenClient, ChildSummary } from '../children-client/children.client.js';
 import type { AuthUser } from '../common/auth/jwt-auth.guard.js';
 import type { AttendanceGateway } from './attendance.gateway.js';
-import { AttendanceService, dayRange } from './attendance.service.js';
+import { AttendanceService, dayRange, todayRange } from './attendance.service.js';
 import type { Attendance } from './schemas/attendance.schema.js';
 
 const mariam: ChildSummary = {
@@ -196,11 +196,16 @@ describe('AttendanceService', () => {
     });
   });
 
-  it('dayRange covers the whole day', () => {
+  it('dayRange covers the whole Cairo day (UTC+2 in December), whatever the server time zone', () => {
     const { start, end } = dayRange(new Date('2026-12-14T13:45:00'));
-    expect([start.getHours(), start.getMinutes(), start.getSeconds(), start.getMilliseconds()]).toEqual([0, 0, 0, 0]);
-    expect([end.getHours(), end.getMinutes(), end.getSeconds(), end.getMilliseconds()]).toEqual([23, 59, 59, 999]);
-    expect(start.getDate()).toBe(14);
-    expect(end.getDate()).toBe(14);
+    expect(start.toISOString()).toBe('2026-12-13T22:00:00.000Z');
+    expect(end.toISOString()).toBe('2026-12-14T21:59:59.999Z');
+  });
+
+  it('todayRange uses the Cairo day of an instant, even when UTC is still the day before', () => {
+    // 22:30 UTC on 14 December is 00:30 on 15 December in Cairo.
+    const { start, end } = todayRange(new Date('2026-12-14T22:30:00Z'));
+    expect(start.toISOString()).toBe('2026-12-14T22:00:00.000Z');
+    expect(end.toISOString()).toBe('2026-12-15T21:59:59.999Z');
   });
 });

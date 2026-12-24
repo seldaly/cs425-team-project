@@ -1,3 +1,4 @@
+import { nurseryDay, nurseryDayRange, nurseryDayText } from '../common/nursery-day.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -28,14 +29,15 @@ export interface DaySummary {
 
 const RECORD_NOT_FOUND = 'Record not found';
 
-// "Today" runs from 00:00:00.000 to 23:59:59.999 in the server's time zone
-// (set TZ=Africa/Cairo on the hosting platform so the day matches the nursery's).
+// A day runs from 00:00:00.000 to 23:59:59.999 in Cairo (the nursery's day), whatever time zone the
+// server is in. dayRange(day) takes the calendar day that `day` names in the server's own clock, which
+// is how ParseDayPipe builds "?date=2026-12-14". todayRange(now) takes the Cairo day of an instant.
 export function dayRange(day: Date): { start: Date; end: Date } {
-  const start = new Date(day);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(day);
-  end.setHours(23, 59, 59, 999);
-  return { start, end };
+  return nurseryDayRange({ year: day.getFullYear(), month: day.getMonth() + 1, day: day.getDate() });
+}
+
+export function todayRange(now: Date): { start: Date; end: Date } {
+  return nurseryDayRange(nurseryDay(now));
 }
 
 @Injectable()
@@ -59,11 +61,10 @@ export class AttendanceService {
   // Today's numbers for the whole nursery, without names or ids, so they can be shown
   // without a login (the parent/attendance page rebuilds them every 60 seconds).
   async summary(now = new Date()): Promise<DaySummary> {
-    const { start, end } = dayRange(now);
+    const { start, end } = todayRange(now);
     const records = await this.attendanceModel.find({ date: { $gte: start, $lte: end } }).exec();
-    const pad = (n: number) => String(n).padStart(2, '0');
     return {
-      date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+      date: nurseryDayText(nurseryDay(now)),
       atNursery: records.filter((r) => r.status === 'present' && r.checkInTime && !r.checkOutTime).length,
       pickedUp: records.filter((r) => r.status === 'present' && r.checkOutTime).length,
       absent: records.filter((r) => r.status === 'absent').length,
@@ -116,7 +117,7 @@ export class AttendanceService {
   private async applyScan(found: ChildSummary): Promise<ScanResult> {
     const child = { _id: found._id, code: found.code, name: found.name, classroom: found.classroom };
     const now = new Date();
-    const { start, end } = dayRange(now);
+    const { start, end } = todayRange(now);
 
     const today = await this.attendanceModel
       .findOne({ childId: child._id, date: { $gte: start, $lte: end } })
