@@ -413,23 +413,24 @@ Code: `services/children-service/src/users-client/users.client.ts` and `Children
 
 ## 9. Deployment
 
-Status: **to be filled after the services go online.** The step-by-step Render guide is in [deployment.md](deployment.md).
+Status: **deployed on Vercel** (checked on 24 December 2026). Each service is its own Vercel project that builds from the `main` branch of `seldaly/cs425-team-project`. The older step-by-step Render guide is kept in [deployment.md](deployment.md).
 
 | Part | Platform | Address |
 | --- | --- | --- |
-| children-service | Render (web service, free plan) | `https://<to be filled>` |
-| attendance-service | Render (web service, free plan) | `https://<to be filled>` |
+| children-service | Vercel | `https://wws-children-service.vercel.app` |
+| attendance-service | Vercel | `https://wws-attendance-service.vercel.app` |
+| api-gateway (shared) | Vercel | `https://wws-api-gateway.vercel.app` |
+| Website (shared) | Vercel | `https://wws-nursery.vercel.app` |
 | Databases | MongoDB Atlas, one database per service | not public |
 
-Each uses root directory `services/<name>`, build `npm ci --include=dev && npm run build`, start `npm run start:prod`,
-health check `/health`, and `NODE_VERSION 22`. Deploy children-service first: attendance-service needs its address.
+Each Vercel project uses root directory `services/<name>`; `GET /health` on both answers `{"status":"ok"}` and `https://wws-api-gateway.vercel.app/health` lists both as `up`. Deploy children-service first: attendance-service needs its address.
 
 **Environment variables (names only; the values are kept out of the repository)**
 
 | Service | Variables |
 | --- | --- |
-| children-service | `PORT`, `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN`, `USERS_SERVICE_URL`, `USERS_SERVICE_TIMEOUT_MS` (`60000` on Render) |
-| attendance-service | `PORT`, `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN`, `CHILDREN_SERVICE_URL`, `CHILDREN_SERVICE_TIMEOUT_MS` (`60000` on Render), `TZ` (`Africa/Cairo`) |
+| children-service | `PORT`, `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN`, `USERS_SERVICE_URL`, `USERS_SERVICE_TIMEOUT_MS` (`60000` on a free host) |
+| attendance-service | `PORT`, `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN`, `CHILDREN_SERVICE_URL`, `CHILDREN_SERVICE_TIMEOUT_MS` (`60000` on a free host), `TZ` (`Africa/Cairo`) |
 | api-gateway (Shahd) | `CHILDREN_SERVICE_URL`, `ATTENDANCE_SERVICE_URL` |
 | users-service (Shahd) | `CHILDREN_SERVICE_URL` |
 
