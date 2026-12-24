@@ -4,6 +4,7 @@ export const ROLE_LINKS = {
   admin: [
     { href: '/admin', label: 'Overview', icon: 'overview' },
     { href: '/admin/requests', label: 'Sign-up requests', icon: 'requests', hint: 'Approve or reject new accounts.' },
+    { href: '/admin/notifications', label: 'Notifications', icon: 'notifications', hint: 'Every sign-up event, with unread and children counts.' },
     { href: '/admin/users', label: 'Users', icon: 'users', hint: 'Parents, teachers and admins.' },
     { href: '/admin/children', label: 'Children', icon: 'children', hint: 'Every child in the nursery.' },
     { href: '/admin/announcements', label: 'Announcements', icon: 'announcements', hint: 'News for every family.' },
