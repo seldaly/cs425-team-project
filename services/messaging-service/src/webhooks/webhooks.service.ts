@@ -121,8 +121,15 @@ export class WebhooksService {
     const again = await this.deliveries
       .findByIdAndUpdate(deliveryId, { $set: { status: 'pending', attempts: 0, nextAttemptAt: new Date() } }, { returnDocument: 'after' })
       .exec();
-    void this.sender.run();
+    await this.send();
     return again as Delivery;
+  }
+
+  // Vercel freezes a function once it has answered, so there the sending has to finish first. A server
+  // that keeps running sends in the background.
+  private async send(): Promise<void> {
+    const sending = this.sender.run();
+    if (process.env.VERCEL) await sending;
   }
 
   private async find(id: string): Promise<WebhookRow> {
@@ -147,7 +154,7 @@ export class WebhooksService {
         }),
       ),
     );
-    void this.sender.run(); // send now instead of waiting for the next tick
+    await this.send(); // send now instead of waiting for the next tick
     return saved;
   }
 }

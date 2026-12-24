@@ -469,17 +469,23 @@ meals-service stopped the report still opens with "not available right now".
 
 ## 9. Deployment
 
-Status: **to be filled when the team deploys** (the same platform as the rest of the team, Render, as in
-`render.yaml`).
+Both services are deployed on Vercel (NestJS preset).
 
 | Part | Platform | Address |
 | --- | --- | --- |
-| messaging-service | Render (web service) | `https://<to be filled>` |
-| reports-service | Render (web service) | `https://<to be filled>` |
+| messaging-service | Vercel | https://wws-messaging-service.vercel.app |
+| reports-service | Vercel | https://wws-reports-service.vercel.app |
 | Databases | MongoDB Atlas (`messaging_db`, `reports_db`) | not public |
 
-Each uses root directory `services/<name>`, build `npm ci --include=dev && npm run build`, start `npm run start:prod`,
-and health check `/health`.
+Each project uses root directory `services/<name>`. Vercel sets the port, so `PORT` is not set there.
+
+On Vercel:
+
+- The services listen without waiting for MongoDB, and retry a failed first connection.
+- messaging-service finishes sending a webhook before it answers, because a function is frozen once it has
+  answered. A retry that is due while the service sleeps is sent when the next request wakes it.
+- The live chat uses WebSockets. A connection is closed when the function reaches its time limit, and a message
+  is only pushed to the pages connected to the same instance.
 
 **Environment variables (names only; the values are kept out of the repository)**
 

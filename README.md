@@ -42,8 +42,19 @@ cs425-team-project/
 
 | Part | URL |
 |------|-----|
-| Frontend | TBD |
-| Services | TBD |
+| Frontend | https://wws-nursery.vercel.app |
+| API gateway | https://wws-api-gateway.vercel.app |
+| auth-service | https://wws-auth-service.vercel.app |
+| users-service | https://z-teal-one.vercel.app |
+| registration-service | https://wws-registration-service.vercel.app |
+| notifications-service | https://wws-notifications-service.vercel.app |
+| children-service | https://wws-children-service.vercel.app |
+| attendance-service | https://wws-attendance-service.vercel.app |
+| meals-service | https://wws-meals-service.vercel.app |
+| naps-service | https://wws-naps-service.vercel.app |
+| messaging-service | https://wws-messaging-service.vercel.app |
+| reports-service | https://wws-reports-service.vercel.app |
+| Other services | TBD |
 
 ## Also used for CS442
 

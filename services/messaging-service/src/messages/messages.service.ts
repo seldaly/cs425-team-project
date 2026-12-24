@@ -118,7 +118,7 @@ export class MessagesService {
     // and tell the webhook subscribers (reports-service counts it in the child's daily report).
     this.chat.announceMessage(child, saved);
     // The text stays private between the family and the teachers: subscribers only learn that a message was sent.
-    void this.webhooks.publish('message.created', {
+    await this.tellSubscribers('message.created', {
       messageId: String((saved as Message & { _id: unknown })._id),
       childId,
       childName: child.name,
@@ -136,7 +136,7 @@ export class MessagesService {
     await this.conversations.updateOne({ childId }, { $set: { [field]: 0 } }).exec();
     const readBy = user.role === 'parent' ? 'parent' : 'teacher';
     this.chat.announceRead(child, readBy);
-    void this.webhooks.publish('conversation.read', {
+    await this.tellSubscribers('conversation.read', {
       childId,
       childName: child.name,
       classroom: child.classroom,
@@ -155,6 +155,12 @@ export class MessagesService {
     const classroom = await this.access.teacherClassroom(user, authorization);
     const rows = await this.conversations.find({ classroom }).exec();
     return { unread: rows.reduce((sum, c) => sum + c.unreadForStaff, 0) };
+  }
+
+  // Not waited for, except on Vercel, which freezes the function once it has answered. publish never throws.
+  private async tellSubscribers(...event: Parameters<WebhooksService['publish']>): Promise<void> {
+    const told = this.webhooks.publish(...event);
+    if (process.env.VERCEL) await told;
   }
 
   private childFields(child: ChildRef) {

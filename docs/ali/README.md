@@ -288,16 +288,27 @@ deleted a moment earlier is correctly returned once more with `deletedAt` (point
 
 ## 9. Deployment
 
-Same as Hala's guide (`docs/hala/deployment.md`): one Render web service per folder, `rootDir: services/meals-service` /
-`services/naps-service`, build `npm ci --include=dev && npm run build`, start `npm run start:prod`, health check `/health`.
-Environment: `MONGO_URI`, `JWT_SECRET` (same as auth-service), `CHILDREN_SERVICE_URL`, `CHILDREN_SERVICE_TIMEOUT_MS=60000`,
-`FRONTEND_ORIGIN`, and optionally `SLOW_REQUEST_MS`. Then set `MEALS_SERVICE_URL` and `NAPS_SERVICE_URL` on the api-gateway.
-Nothing has been deployed yet.
+Both services run on Vercel, one project per folder, with the NestJS preset and a MongoDB Atlas database each
+(`wws_meals` and `wws_naps`).
 
-| Part | URL |
-| --- | --- |
-| meals-service | TBD |
-| naps-service | TBD |
+| Part | URL | Health check |
+| --- | --- | --- |
+| meals-service | https://wws-meals-service.vercel.app | `/health` |
+| naps-service | https://wws-naps-service.vercel.app | `/health` |
+
+- Root directory: `services/meals-service` / `services/naps-service`.
+- Environment: `MONGO_URI` (Atlas), `JWT_SECRET` (same as auth-service),
+  `CHILDREN_SERVICE_URL=https://wws-children-service.vercel.app`, `CHILDREN_SERVICE_TIMEOUT_MS=15000`,
+  `FRONTEND_ORIGIN=https://wws-nursery.vercel.app`. No `PORT`.
+- Atlas network access allows `0.0.0.0/0`, because Vercel has no fixed addresses.
+- The api-gateway has `MEALS_SERVICE_URL` and `NAPS_SERVICE_URL` set to the two URLs above.
+
+What Vercel needed:
+
+- **Start without waiting for MongoDB.** Vercel stops a function that does not call `listen()` quickly, so the
+  connection is lazy (`lazyConnection`) and is tried again if it fails.
+- **Cairo time.** Vercel runs in UTC and does not allow `TZ` as a variable, so `main.ts` sets it when `VERCEL` is set.
+  Without it, what is logged after midnight was missing from "today".
 
 ## 10. How to run and test locally
 
