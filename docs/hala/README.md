@@ -429,13 +429,13 @@ health check `/health`, and `NODE_VERSION 22`. Deploy children-service first: at
 | Service | Variables |
 | --- | --- |
 | children-service | `PORT`, `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN`, `USERS_SERVICE_URL`, `USERS_SERVICE_TIMEOUT_MS` (`60000` on Render) |
-| attendance-service | `PORT`, `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN`, `CHILDREN_SERVICE_URL`, `CHILDREN_SERVICE_TIMEOUT_MS` (`60000` on Render), `TZ` (`Africa/Cairo`) |
+| attendance-service | `PORT`, `MONGO_URI`, `JWT_SECRET`, `FRONTEND_ORIGIN`, `CHILDREN_SERVICE_URL`, `CHILDREN_SERVICE_TIMEOUT_MS` (`60000` on Render) |
 | api-gateway (Shahd) | `CHILDREN_SERVICE_URL`, `ATTENDANCE_SERVICE_URL` |
 | users-service (Shahd) | `CHILDREN_SERVICE_URL` |
 
 `JWT_SECRET` must be the **same value in every service**. On the free plan the first request after a quiet period
-takes up to a minute while a service wakes, which is why both timeouts are `60000` there. `TZ` makes "today" for
-the scan the nursery's day.
+takes up to a minute while a service wakes, which is why both timeouts are `60000` there. "Today" for the
+scan is the nursery's day in Cairo time: the code reads the Cairo clock itself (`services/attendance-service/src/common/nursery-day.ts`), so no `TZ` variable is needed, also on Vercel, which runs in UTC.
 
 ---
 

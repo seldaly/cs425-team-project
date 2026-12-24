@@ -57,7 +57,7 @@ Same steps, with:
 | `FRONTEND_ORIGIN` | the live website address (also used for the live feed) |
 | `CHILDREN_SERVICE_URL` | the children-service address from step 1, e.g. `https://wws-children-service.onrender.com` |
 | `CHILDREN_SERVICE_TIMEOUT_MS` | `60000` (a sleeping free service needs up to a minute to wake up) |
-| `TZ` | `Africa/Cairo` (so "today" for the scan is the nursery's day) |
+| `TZ` | not needed any more: the code reads the Cairo clock itself (`src/common/nursery-day.ts`) |
 
 Check `https://<attendance-service-url>/health` → `{"status":"ok"}` and
 `https://<attendance-service-url>/attendance/summary` → today's counts.

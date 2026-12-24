@@ -57,7 +57,7 @@ then applies the old app's rules to **today's** record:
 }
 ```
 
-"Today" follows the server's clock; set `TZ=Africa/Cairo` on the hosting platform.
+"Today" is the nursery's day in Cairo time (`Africa/Cairo`, including summer time), whatever time zone the server runs in. The code reads the Cairo clock itself (`src/common/nursery-day.ts`), so no `TZ` setting is needed. This matters on Vercel, which runs in UTC.
 
 ### Answers
 
@@ -110,7 +110,6 @@ Copy `.env.example` to `.env` and fill in real values. `.env` is never committed
 | `CHILDREN_SERVICE_TIMEOUT_MS` | optional, how long a scan waits for children-service (default `5000`; use `60000` on Render's free plan, where a sleeping service takes up to a minute to wake) |
 | `JWT_SECRET` | must be exactly the same secret as auth-service's `JWT_SECRET`; the service will not start without it |
 | `FRONTEND_ORIGIN` | websites allowed to call this service from a browser (HTTP and the live feed), comma separated (default `http://localhost:3000`) |
-| `TZ` | optional, e.g. `Africa/Cairo`, so "today" matches the nursery's day |
 
 ## Run it
 
